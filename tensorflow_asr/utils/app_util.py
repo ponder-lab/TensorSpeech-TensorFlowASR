@@ -33,8 +33,8 @@ def evaluate_results(
         "beamsearch_cer": ErrorRate(cer, name="beamsearch_cer", dtype=tf.float32),
     }
     with read_file(filepath) as path:
-        with open(path, "r", encoding="utf-8") as openfile:
-            lines = openfile.read().splitlines()
+        with open(path, "r", encoding="utf-8", newline="") as openfile:
+            lines = openfile.read().rstrip("\n").split("\n")
             lines = lines[1:]  # skip header
     for eachline in tqdm(lines):
         _, _, groundtruth, greedy, beamsearch = eachline.split("\t")
