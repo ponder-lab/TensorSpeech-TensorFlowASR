@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Prepares examples/deepspeech2/train.py's and test.py's run. The project's setup.sh runs first and
-# extracts LibriSpeech and writes each subset's transcripts.tsv. Run from the project root ($PYTHON
+# extracts LibriSpeech and writes each subset's transcripts.tsv. Runs from any directory ($PYTHON
 # names the entry's interpreter).
 #
 # Outputs:
@@ -27,6 +27,9 @@
 # Idempotent: existing lists and a ctc_decoders that imports are kept.
 
 set -euo pipefail
+# setup_subject.sh runs a test-level setup.sh from the entry's own directory; the paths below are the
+# project root's.
+cd "$(dirname "$0")/../.."
 
 PYTHON="${PYTHON:-python3.10}"
 LIBRISPEECH_DIR="${LIBRISPEECH_DIR:-$HOME/.cache/python-subjects/assets/librispeech}"
