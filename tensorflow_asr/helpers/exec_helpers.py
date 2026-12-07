@@ -26,6 +26,9 @@ def run_testing(
                 progbar = tqdm(total=test_dataset.total_steps, unit="batch")
                 for i, pred in enumerate(results):
                     groundtruth, greedy, beamsearch = [x.decode("utf-8") for x in pred]
+                    # A decode can hold any byte (the subword vocabulary falls back to bytes), and a tab or
+                    # line break in it would split this row when evaluate_results reads it back.
+                    greedy, beamsearch = [x.replace("\t", " ").replace("\n", " ") for x in (greedy, beamsearch)]
                     path, duration, _ = test_dataset.entries[i]
                     openfile.write(f"{path}\t{duration}\t{groundtruth}\t{greedy}\t{beamsearch}\n")
                     progbar.update(1)
