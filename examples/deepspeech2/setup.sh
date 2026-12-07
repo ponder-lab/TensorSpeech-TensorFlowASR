@@ -15,9 +15,12 @@
 #        language model only adds time.
 #   $LIBRISPEECH_DIR/LibriSpeech/{train-clean-100,dev-clean}/transcripts-{200,20}.tsv   those lists
 #        (test-clean's transcripts-20.tsv comes from the project's setup.sh)
-#   ctc_decoders, installed editable into $PYTHON's environment from externals/ctc_decoders (in this
-#        project's .gitignore). CtcModel.recognize decodes through ctc_decoders.ctc_greedy_decoder,
-#        which is not on PyPI. scripts/install_ctc_decoders.sh clones it and builds it, and so does
+#   ctc_decoders, installed editable into $PYTHON's environment from $CTC_DECODERS_DIR (default
+#        ~/.cache/python-subjects/build/ctc_decoders-7e4a512), outside this checkout: the arms' mint
+#        analyzes every file under the subject, ignored ones included, so a build here would add the
+#        decoder's own Python (swig_decoders.py and the rest) to the subject's functions. A
+#        ctc_decoders that imports from inside this checkout is rebuilt there. CtcModel.recognize
+#        decodes through ctc_decoders.ctc_greedy_decoder, which is not on PyPI. scripts/install_ctc_decoders.sh clones it and builds it, and so does
 #        this, but at pinned sources:
 #          usimarit/ctc_decoders 7e4a512, kpu/kenlm 4cb443e, progschj/ThreadPool 9a42ec1 and
 #          openfst-1.6.3 (sha256 checked).
@@ -60,17 +63,18 @@ if grep -qE '(H|D):/' "$config.partial" || ! grep -q '^    num_epochs: 1$' "$con
 fi
 mv "$config.partial" "$config"
 
-if ! "$PYTHON" -c 'import ctc_decoders' 2>/dev/null; then
+if ! "$PYTHON" -c 'import os, sys, ctc_decoders
+sys.exit(os.path.realpath(ctc_decoders.__file__).startswith(os.path.realpath(".") + os.sep))' 2>/dev/null; then
 	command -v swig >/dev/null && [[ -d /usr/include/boost ]] || {
 		echo "examples/deepspeech2/setup.sh: building ctc_decoders needs swig and the Boost headers (Ubuntu: apt install libboost-all-dev swig)." >&2
 		exit 1
 	}
-	d=externals/ctc_decoders
+	d="${CTC_DECODERS_DIR:-$HOME/.cache/python-subjects/build/ctc_decoders-7e4a512}"
 	pin() {   # <dir> <url> <commit>
 		[[ -d $1/.git ]] || git clone -q "$2" "$1"
 		git -C "$1" checkout -q "$3"
 	}
-	mkdir -p externals
+	mkdir -p "$(dirname "$d")"
 	pin "$d" https://github.com/usimarit/ctc_decoders.git 7e4a512372a612aa2662badacb4eb3841f6a48bb
 	pin "$d/kenlm" https://github.com/kpu/kenlm.git 4cb443e60b7bf2c0ddf3c745378f76cb59e254e5
 	pin "$d/ThreadPool" https://github.com/progschj/ThreadPool.git 9a42ec1329f259a5f4881a291db1dcb8f2ad9040
@@ -80,5 +84,6 @@ if ! "$PYTHON" -c 'import ctc_decoders' 2>/dev/null; then
 		tar -xzf "$d/openfst-1.6.3.tar.gz" -C "$d"
 	fi
 	"$PYTHON" -m pip install -q --no-deps --no-build-isolation -e "$d"
-	"$PYTHON" -c 'import ctc_decoders'
+	"$PYTHON" -c 'import os, sys, ctc_decoders
+sys.exit(os.path.realpath(ctc_decoders.__file__).startswith(os.path.realpath(".") + os.sep))'
 fi
