@@ -84,5 +84,6 @@ sys.exit(os.path.realpath(ctc_decoders.__file__).startswith(os.path.realpath("."
 		tar -xzf "$d/openfst-1.6.3.tar.gz" -C "$d"
 	fi
 	"$PYTHON" -m pip install -q --no-deps --no-build-isolation -e "$d"
-	"$PYTHON" -c 'import ctc_decoders'
+	"$PYTHON" -c 'import os, sys, ctc_decoders
+sys.exit(os.path.realpath(ctc_decoders.__file__).startswith(os.path.realpath(".") + os.sep))'
 fi
