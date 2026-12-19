@@ -160,6 +160,7 @@ class CtcModel(BaseModel):
         logits = self(inputs, training=False)
         probs = tf.nn.softmax(logits["logits"])
 
+        @tf.function(reduce_retracing=True)
         def map_fn(prob):
             return tf.numpy_function(self._perform_beam_search, inp=[prob, lm], Tout=tf.string)
 
