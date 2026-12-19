@@ -29,6 +29,7 @@ class Augmentation:
         self.signal_augmentations = self.parse(config.pop("signal_augment", {}))
         self.feature_augmentations = self.parse(config.pop("feature_augment", {}))
 
+    @tf.function
     def _augment(self, inputs, augmentations):
         outputs = inputs
         for au in augmentations:
@@ -36,9 +37,11 @@ class Augmentation:
             outputs = tf.where(tf.less(p, self.prob), au.augment(outputs), outputs)
         return outputs
 
+    @tf.function
     def signal_augment(self, inputs):
         return self._augment(inputs, self.signal_augmentations)
 
+    @tf.function
     def feature_augment(self, inputs):
         return self._augment(inputs, self.feature_augmentations)
 
