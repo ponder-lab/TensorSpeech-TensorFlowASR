@@ -29,6 +29,7 @@ class ErrorRate(tf.keras.metrics.Metric):
         self.denominator = self.add_weight(name=f"{name}_denominator", initializer="zeros")
         self.func = func
 
+    @tf.function
     def update_state(
         self,
         decode: tf.Tensor,
