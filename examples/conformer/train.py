@@ -31,6 +31,94 @@ from scripts.utils import write_csv
 DEFAULT_YAML = os.path.join(os.path.abspath(os.path.dirname(__file__)), "config.yml")
 
 
+class ExcludeFromTiming(tf.keras.callbacks.Callback):
+    """Runs a callback unchanged and adds the time its hooks take to a holder.
+
+    The training callbacks save checkpoints, back up the training state and write summaries; that
+    time is excluded from the timing. Everything is forwarded to the wrapped callback, including
+    the attributes Keras reads to decide which hooks to call and how to pass their logs, so the
+    wrapped callback is called as it would be on its own.
+    """
+
+    def __init__(self, callback, elapsed):
+        super().__init__()
+        self.callback = callback
+        self.elapsed = elapsed
+        self._supports_tf_logs = getattr(callback, "_supports_tf_logs", False)
+        self._chief_worker_only = getattr(callback, "_chief_worker_only", None)
+
+    def _timed(self, hook, *args, **kwargs):
+        hook_time = timeit.default_timer()
+        result = hook(*args, **kwargs)
+        self.elapsed[0] += timeit.default_timer() - hook_time
+        return result
+
+    def set_params(self, params):
+        super().set_params(params)
+        self.callback.set_params(params)
+
+    def set_model(self, model):
+        super().set_model(model)
+        self._timed(self.callback.set_model, model)
+
+    def _implements_train_batch_hooks(self):
+        return self.callback._implements_train_batch_hooks()
+
+    def _implements_test_batch_hooks(self):
+        return self.callback._implements_test_batch_hooks()
+
+    def _implements_predict_batch_hooks(self):
+        return self.callback._implements_predict_batch_hooks()
+
+    def on_batch_begin(self, batch, logs=None):
+        self._timed(self.callback.on_batch_begin, batch, logs=logs)
+
+    def on_batch_end(self, batch, logs=None):
+        self._timed(self.callback.on_batch_end, batch, logs=logs)
+
+    def on_epoch_begin(self, epoch, logs=None):
+        self._timed(self.callback.on_epoch_begin, epoch, logs=logs)
+
+    def on_epoch_end(self, epoch, logs=None):
+        self._timed(self.callback.on_epoch_end, epoch, logs=logs)
+
+    def on_train_batch_begin(self, batch, logs=None):
+        self._timed(self.callback.on_train_batch_begin, batch, logs=logs)
+
+    def on_train_batch_end(self, batch, logs=None):
+        self._timed(self.callback.on_train_batch_end, batch, logs=logs)
+
+    def on_test_batch_begin(self, batch, logs=None):
+        self._timed(self.callback.on_test_batch_begin, batch, logs=logs)
+
+    def on_test_batch_end(self, batch, logs=None):
+        self._timed(self.callback.on_test_batch_end, batch, logs=logs)
+
+    def on_predict_batch_begin(self, batch, logs=None):
+        self._timed(self.callback.on_predict_batch_begin, batch, logs=logs)
+
+    def on_predict_batch_end(self, batch, logs=None):
+        self._timed(self.callback.on_predict_batch_end, batch, logs=logs)
+
+    def on_train_begin(self, logs=None):
+        self._timed(self.callback.on_train_begin, logs=logs)
+
+    def on_train_end(self, logs=None):
+        self._timed(self.callback.on_train_end, logs=logs)
+
+    def on_test_begin(self, logs=None):
+        self._timed(self.callback.on_test_begin, logs=logs)
+
+    def on_test_end(self, logs=None):
+        self._timed(self.callback.on_test_end, logs=logs)
+
+    def on_predict_begin(self, logs=None):
+        self._timed(self.callback.on_predict_begin, logs=logs)
+
+    def on_predict_end(self, logs=None):
+        self._timed(self.callback.on_predict_end, logs=logs)
+
+
 def main(
     config: str = DEFAULT_YAML,
     tfrecords: bool = False,
@@ -107,6 +195,9 @@ def main(
         tf.keras.callbacks.experimental.BackupAndRestore(config.learning_config.running_config.states_dir),
         tf.keras.callbacks.TensorBoard(**config.learning_config.running_config.tensorboard),
     ]
+    # Time the callbacks' saves, backups and summary writes, to exclude them from the timing.
+    callback_time = [0]
+    callbacks = [ExcludeFromTiming(callback, callback_time) for callback in callbacks]
 
     conformer.fit(
         train_data_loader,
@@ -117,6 +208,7 @@ def main(
         validation_steps=min(10, eval_dataset.total_steps) if eval_data_loader else None,
     )
 
+    skipped_time += callback_time[0]
     time = timeit.default_timer() - start_time - skipped_time
     write_csv(
         __file__,
