@@ -29,6 +29,7 @@ class Augmentation:
         self.signal_augmentations = self.parse(config.pop("signal_augment", {}))
         self.feature_augmentations = self.parse(config.pop("feature_augment", {}))
 
+    @tf.function
     def _augment(self, inputs, augmentations):
         outputs = inputs
         for au in augmentations:
